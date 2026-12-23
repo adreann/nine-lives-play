@@ -167,7 +167,7 @@ const PARTS = {};
 const TYPES = { wasm: "application/wasm", js: "text/javascript", json: "application/json", pck: "application/octet-stream" };
 const browserFetch = window.fetch.bind(window);
 const partName = (url) => String(url && url.url ? url.url : url).split(/[?#]/)[0].split("/").pop();
-const SIZES = {"index.wasm": 9538443, "index.pck": 31604739, "index.audio.worklet.js": 2197, "index.audio.position.worklet.js": 1146, "programs.json": 108568};                // compressed parts beside this page; empty when they are inside it
+const SIZES = {"index.wasm": 9538443, "index.pck": 24749437, "index.audio.worklet.js": 2197, "index.audio.position.worklet.js": 1146, "programs.json": 114265};                // compressed parts beside this page; empty when they are inside it
 let loaded = 0;
 const inside = (name) => document.querySelector(`[data-part="${name}"]`);
 const ours = (name) => Boolean(PARTS[name] || SIZES[name] || inside(name));
@@ -182,7 +182,7 @@ const counted = () => new TransformStream({
 });
 async function unpack(name) {
 	const holder = inside(name);
-	const answer = await browserFetch(holder ? "data:application/octet-stream;base64," + holder.textContent : name + ".gz?v=acfca33360");
+	const answer = await browserFetch(holder ? "data:application/octet-stream;base64," + holder.textContent : name + ".gz");
 	if (!answer.ok) throw new Error("Could not load " + name);
 	const stream = holder ? answer.body : answer.body.pipeThrough(counted());
 	const blob = await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).blob();
@@ -1174,7 +1174,7 @@ if (typeof window !== 'undefined') {
 
 </script>
 <script>
-const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": true, "fileSizes": {"index.pck": 36960984, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": true, "fileSizes": {"index.pck": 29246980, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
 const extra = decodeURIComponent(location.hash.slice(1)).split("&").filter((word) => /^[a-z]+(=[\w,.]+)?$/.test(word));
 if (extra.length) CONFIG.args = ["--", ...extra];
 const cover = document.getElementById("cover");
