@@ -9,6 +9,9 @@
 	--night: #0d0b10;
 	--cream: #fbeed8;
 	--amber: #f0b75e;
+	--ink: #1c171d;
+	--edge: #6b5f60;
+	--shade: rgb(13 11 16 / 0.7);
 	--words: Georgia, "Noto Serif", serif;
 }
 body {
@@ -25,6 +28,12 @@ h1 {
 	margin: 0;
 	font-size: 4vw;
 	line-height: 5vw;
+	font-weight: 400;
+}
+h2 {
+	margin: 0;
+	font-size: 2vw;
+	line-height: 2.6vw;
 	font-weight: 400;
 }
 canvas {
@@ -73,6 +82,77 @@ canvas {
 }
 .play[hidden] {
 	display: none;
+}
+.report {
+	box-sizing: border-box;
+	width: 46vw;
+	max-height: 92%;
+	overflow: auto;
+	touch-action: pan-y;
+	padding: 2vw;
+	border: 0.1vw solid var(--edge);
+	border-radius: 1vw;
+	background: var(--ink);
+	color: var(--cream);
+}
+.report[open] {
+	display: flex;
+	flex-direction: column;
+	gap: 1vw;
+}
+.report::backdrop {
+	background: var(--shade);
+}
+.answer {
+	box-sizing: border-box;
+	flex: none;
+	width: 100%;
+	height: 6vw;
+	padding: 0.8vw;
+	resize: none;
+	border: 0.1vw solid var(--edge);
+	border-radius: 0.6vw;
+	background: var(--night);
+	color: var(--cream);
+	caret-color: var(--amber);
+	font: inherit;
+}
+.facts {
+	flex: 0 1 auto;
+	min-height: 6vw;
+	overflow: auto;
+	touch-action: pan-y;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	user-select: text;
+	font-size: 1.05vw;
+	line-height: 1.55vw;
+}
+.sent {
+	color: var(--amber);
+}
+.sent:empty {
+	display: none;
+}
+.choices {
+	flex: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1vw;
+}
+.quiet {
+	border-color: var(--edge);
+	color: var(--cream);
+}
+.play:focus-visible {
+	outline: 0.25vw solid var(--cream);
+	outline-offset: 0.25vw;
+}
+.answer:focus-visible {
+	outline: 0.2vw solid var(--amber);
+}
+.facts:focus-visible {
+	outline: 0.2vw solid var(--amber);
 }
 .turn {
 	position: fixed;
@@ -139,9 +219,30 @@ canvas {
 		font-size: 7vw;
 		line-height: 9vw;
 	}
+	h2 {
+		font-size: 3.2vw;
+		line-height: 4vw;
+	}
 	.progress {
 		width: 50vw;
 		height: 0.6vw;
+	}
+	.report {
+		width: 80vw;
+		padding: 1.8vw 2.4vw;
+	}
+	.report[open] {
+		gap: 1vw;
+	}
+	.answer {
+		height: 7vw;
+	}
+	.facts {
+		font-size: 1.6vw;
+		line-height: 2.3vw;
+	}
+	.choices {
+		gap: 2vw;
 	}
 }
 </style>
@@ -157,6 +258,19 @@ canvas {
 <div class="keys">Walk: WASD or arrows &middot; Look: drag with the mouse &middot; Do: E or Space &middot; Meow: Q &middot; Pause: Esc</div>
 <div class="thumbs">Left thumb: walk &middot; Right thumb: look around &middot; Tap the small pictures to do things</div>
 </main>
+<dialog class="report" id="report" aria-labelledby="report-title">
+<h2 id="report-title">Report a problem</h2>
+<label class="question" for="problem">What went wrong? (optional)</label>
+<textarea class="answer" id="problem" maxlength="1000"></textarea>
+<div>This goes with it. Nothing is sent until you share it.</div>
+<div class="facts" id="facts" tabindex="0" role="group" aria-label="Details about this device"></div>
+<div class="sent" id="sent" role="status"></div>
+<div class="choices">
+<button class="play" id="share" type="button">Share</button>
+<button class="play" id="copy" type="button">Copy</button>
+<button class="play quiet" id="close" type="button">Close</button>
+</div>
+</dialog>
 <aside class="turn" id="turn">
 <svg class="turn-picture" viewBox="0 0 64 64" aria-hidden="true"><rect x="19" y="7" width="26" height="50" rx="5"/><path d="M29 50h6"/></svg>
 <div>Turn your phone sideways to play Nine Lives</div>
@@ -168,7 +282,7 @@ const PARTS = {};
 const TYPES = { wasm: "application/wasm", js: "text/javascript", json: "application/json", pck: "application/octet-stream" };
 const browserFetch = window.fetch.bind(window);
 const partName = (url) => String(url && url.url ? url.url : url).split(/[?#]/)[0].split("/").pop();
-const SIZES = {"index.wasm": 9538443, "index.pck": 32034139, "index.audio.worklet.js": 2235, "index.audio.position.worklet.js": 1250, "programs.json": 419250};                // compressed parts beside this page; empty when they are inside it
+const SIZES = {"index.wasm": 9538443, "index.pck": 32034755, "index.audio.worklet.js": 2235, "index.audio.position.worklet.js": 1250, "programs.json": 419250};                // compressed parts beside this page; empty when they are inside it
 let loaded = 0;
 const inside = (name) => document.querySelector(`[data-part="${name}"]`);
 const ours = (name) => Boolean(PARTS[name] || SIZES[name] || inside(name));
@@ -183,7 +297,7 @@ const counted = () => new TransformStream({
 });
 async function unpack(name) {
 	const holder = inside(name);
-	const answer = await browserFetch(holder ? "data:application/octet-stream;base64," + holder.textContent : name + ".gz?v=8444b20071");
+	const answer = await browserFetch(holder ? "data:application/octet-stream;base64," + holder.textContent : name + ".gz?v=1e2052e364");
 	if (!answer.ok) throw new Error("Could not load " + name);
 	const stream = holder ? answer.body : answer.body.pipeThrough(counted());
 	const blob = await new Response(stream.pipeThrough(new DecompressionStream("gzip"))).blob();
@@ -1274,7 +1388,7 @@ if (typeof window !== 'undefined') {
 
 </script>
 <script>
-const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": true, "fileSizes": {"index.pck": 37347120, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
+const CONFIG = {"args": [], "canvasResizePolicy": 2, "emscriptenPoolSize": 8, "ensureCrossOriginIsolationHeaders": false, "executable": "index", "experimentalVK": true, "fileSizes": {"index.pck": 37347712, "index.wasm": 32012415}, "focusCanvas": true, "gdextensionLibs": [], "godotPoolSize": 4, "serviceWorker": ""};
 const extra = decodeURIComponent(location.hash.slice(1)).split("&").filter((word) => /^[a-z]+(=[\w,.]+)?$/.test(word));
 if (careful) extra.push("level=5");             // see levels/quality_guard.gd
 if (memory.get("level") > 0) extra.push("learned=" + memory.get("level"));
@@ -1563,20 +1677,56 @@ const switchedOff = () => {
 	document.getElementById("again").hidden = false;
 	message.textContent = "This browser shows no 3D graphics (WebGL 2). If the game has worked here before, close the browser completely and open it again. Otherwise try the newest Chrome, Safari or Edge. Your place in the story is saved.";
 };
-const report = () => {
-	const gl = document.createElement("canvas").getContext("webgl2");
+/** What whoever makes the game needs to know. It is shown to the player, who decides whether and where it goes. */
+const facts = () => {
+	const gl = drawing();
 	const chip = gl && gl.getExtension("WEBGL_debug_renderer_info");
-	document.getElementById("message").innerText = [
-		"Send a picture of this page to the maker of the game.",
+	return [
+		"Nine Lives, version 1e2052e364",
 		"Graphics: " + (gl ? gl.getParameter(chip ? chip.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : "none"),
 		`Screen: ${screen.width} x ${screen.height}, ${window.devicePixelRatio} dots each. Memory: ${navigator.deviceMemory || "?"} GB. Processors: ${navigator.hardwareConcurrency || "?"}`,
 		"Browser: " + navigator.userAgent,
-		...(memory.get("notes") || ["Nothing has gone wrong here yet."]),
+		`Scene: ${memory.get("scene") || "?"}. Picture step: ${memory.get("level") || 0}`,
+		...(memory.get("notes") || ["No crash noted on this device."]),
 	].join("\n");
 };
+const reportDialog = document.getElementById("report");
+const problem = document.getElementById("problem");
+const sent = document.getElementById("sent");
+const reportText = () => (problem.value.trim() ? "Problem: " + problem.value.trim() + "\n\n" : "") + document.getElementById("facts").textContent;
+nineLives.report = () => {
+	if (reportDialog.open) return;
+	document.getElementById("facts").textContent = facts();
+	document.getElementById("share").hidden = !navigator.share;
+	sent.textContent = "";
+	reportDialog.showModal();
+};
+document.getElementById("share").addEventListener("click", async () => {
+	try {
+		await navigator.share({ title: "Nine Lives problem report", text: reportText() });
+		sent.textContent = "Shared. Thank you!";
+	} catch (error) {
+		if (error.name !== "AbortError") sent.textContent = "Sharing did not work here. Please use Copy.";
+	}
+});
+document.getElementById("copy").addEventListener("click", async () => {
+	try {
+		await navigator.clipboard.writeText(reportText());
+		sent.textContent = "Copied. Now paste it into a message to the maker of the game.";
+	} catch {
+		getSelection().selectAllChildren(document.getElementById("facts"));
+		sent.textContent = "Copying is blocked here. The text is selected: copy it by hand, or take a screenshot.";
+	}
+});
+document.getElementById("close").addEventListener("click", () => reportDialog.close());
+reportDialog.addEventListener("close", () => {
+	if (location.hash === "#report") location.replace(location.pathname);      // there is no game behind it yet
+	else document.getElementById("canvas").focus();
+});
 const missing = Engine.getMissingFeatures({ threads: false });
 if (location.hash === "#report") {
-	report();
+	message.textContent = "";
+	nineLives.report();
 } else if (missing.some((what) => what.startsWith("WebGL2"))) {
 	switchedOff();
 } else if (missing.length || !window.DecompressionStream) {
